@@ -1,0 +1,32 @@
+services:
+  web:
+    build: .
+    ports: ["127.0.0.1:8088:80"]
+    environment:
+      TRACKER_DB_HOST: db
+      TRACKER_DB_NAME: tracking
+      TRACKER_DB_USER: tracker
+      TRACKER_DB_PASSWORD: ${TRACKER_DB_PASSWORD:?Set a local database password}
+      TRACKER_AUTH_USER: ${TRACKER_AUTH_USER:?Set a dashboard username}
+      TRACKER_AUTH_PASSWORD_HASH: ${TRACKER_AUTH_PASSWORD_HASH:?Set a PHP password hash}
+      TRACKER_WORKER_KEY: ${TRACKER_WORKER_KEY:?Set a random worker key}
+      TRACKER_PRIVATE_DIR: /var/lib/tracker
+    volumes: ["tracker-cache:/var/lib/tracker"]
+    depends_on:
+      db: {condition: service_healthy}
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: tracking
+      MARIADB_USER: tracker
+      MARIADB_PASSWORD: ${TRACKER_DB_PASSWORD:?Set a local database password}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    volumes: ["tracker-db:/var/lib/mysql", "./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro"]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+volumes:
+  tracker-cache:
+  tracker-db:
